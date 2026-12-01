@@ -3,9 +3,9 @@
 ## Integrantes
 | Nome | GitHub | Conta Google (Docs) |
 |------|--------|---------------------|
-| Débora Miranda Silva | @usuario | deborasilvamiranda34@gmail.com |
-| Letícia Pires | @usuario | leticia15122006@gmail.co |
-| Nataly Gabriely Rodrigues | @usuario | natalysaxy9@gmail.com |
+| Débora Miranda Silva | debisdever | deborasilvamiranda34@gmail.com |
+| Letícia Pires | LeticiaPires01  | leticia15122006@gmail.co |
+| Nataly Gabriely Rodrigues | NatalyyRodrigues | natalysaxy9@gmail.com |
 
 
 ## Documentação e gestão
