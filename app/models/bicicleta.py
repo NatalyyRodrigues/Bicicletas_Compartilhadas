@@ -34,6 +34,33 @@ class Bicicleta(ABC):
     def status(self) -> str:
         return "em_uso" if self._em_uso else "disponivel"
 
+
+    # --------persistência: a própria bicicleta se salva e se reconstrói ----
+    def to_dict(self) -> dict:
+        return {
+            "identificador": self._identificador,
+            "tipo": self.TIPO,
+            "em_uso": self._em_uso,
+            "status": self.status,
+        }
+
+    @classmethod
+    def de_dict(cls, dados: dict) -> "Bicicleta":
+        bicicleta = cls._criar(dados)
+        if dados.get("em_uso", False):
+            bicicleta._em_uso = True  # a classe mexe no próprio estado
+        return bicicleta
+
+    @classmethod
+    def _criar(cls, dados: dict) -> "Bicicleta":
+        if dados.get("bateria") is not None:
+            raise DadoInvalidoError(f"A bicicleta do tipo {cls.TIPO} não tem bateria.")
+        return cls(dados.get("identificador"))
+
+    def alterar(self, dados: dict) -> None:
+        if dados.get("bateria") is not None:
+            raise DadoInvalidoError(f"A bicicleta do tipo {self.TIPO} não tem bateria.")
+
     # ---------- polimorfismo ----------
     @abstractmethod
     def tarifa(self, minutos: int) -> float:
@@ -126,3 +153,36 @@ class Eletrica(Bicicleta):
             raise DadoInvalidoError(
                 f"Bateria em {self._bateria}%: a elétrica só sai com bateria acima de {self.BATERIA_MINIMA}%."
             )
+
+    def to_dict(self) -> dict:
+        dados = super().to_dict()
+        dados["bateria"] = self._bateria
+        return dados
+
+    @classmethod
+    def _criar(cls, dados: dict) -> "Eletrica":
+        bateria = dados.get("bateria")
+        if bateria is None:
+            return cls(dados.get("identificador"))
+        return cls(dados.get("identificador"), bateria)
+
+    def alterar(self, dados: dict) -> None:
+        if dados.get("bateria") is not None:
+            self.bateria = dados["bateria"]  # passa pela validação do setter
+
+
+
+TIPOS_BICICLETA = {
+        Comum.TIPO: Comum,
+        Eletrica.TIPO: Eletrica,
+        Cargueira.TIPO: Cargueira,
+    }
+
+
+def criar_bicicleta(dados: dict) -> Bicicleta:
+        classe = TIPOS_BICICLETA.get(str(dados.get("tipo", "")).lower())
+        if classe is None:
+            raise DadoInvalidoError(
+                f"Tipo de bicicleta inválido: {dados.get('tipo')!r}. Use comum, cargueira ou eletrica."
+            )
+        return classe.de_dict(dados)

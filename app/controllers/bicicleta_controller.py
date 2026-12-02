@@ -1,61 +1,21 @@
-"""Controller para gerenciamento de bicicletas e conversão JSON <-> Domínio."""
+"""Controller para gerenciamento de bicicletas (orquestra models e repositório)."""
 
-from app.data.repositorio import Repositorio
-from app.data.repositorio_json import RepositorioJson
+from app.data import PASTA_DADOS, Repositorio, RepositorioJson
 from app.models import (
+    TIPOS_BICICLETA,
     Bicicleta,
-    Cargueira,
-    Comum,
     ConflitoError,
     DadoInvalidoError,
-    Eletrica,
     NaoEncontradoError,
+    criar_bicicleta,
 )
 
 
 class BicicletaController:
     """Orquestra operações de CRUD e regras de bicicletas com persistência."""
 
-    TIPOS_DISPONIVEIS = {
-        "comum": Comum,
-        "cargueira": Cargueira,
-        "eletrica": Eletrica,
-    }
-
     def __init__(self, repositorio: Repositorio | None = None):
-        self._repo = repositorio or RepositorioJson("app/data/bicicletas.json")
-
-    def _para_dict(self, bike: Bicicleta) -> dict:
-        """Serializa um objeto Bicicleta para dicionário JSON."""
-        dados = {
-            "identificador": bike.identificador,
-            "tipo": bike.TIPO,
-            "em_uso": bike.em_uso,
-            "status": bike.status,
-        }
-        if isinstance(bike, Eletrica):
-            dados["bateria"] = bike.bateria
-        return dados
-
-    def reconstituir_objeto(self, dados: dict) -> Bicicleta:
-        """Reconstrói a instância concreta do domínio a partir do dicionário JSON."""
-        tipo = str(dados.get("tipo", "")).lower()
-        classe = self.TIPOS_DISPONIVEIS.get(tipo)
-        if not classe:
-            raise DadoInvalidoError(
-                f"Tipo de bicicleta inválido: '{tipo}'. Use comum, cargueira ou eletrica."
-            )
-
-        if classe is Eletrica:
-            bateria = dados.get("bateria", 100)
-            bike = Eletrica(dados["identificador"], bateria=bateria)
-        else:
-            bike = classe(dados["identificador"])
-
-        # Restaura estado salvo em disco sem disparar nova validação de saída
-        if dados.get("em_uso", False):
-            bike._em_uso = True
-        return bike
+        self._repo = repositorio or RepositorioJson(PASTA_DADOS / "bicicletas.json")
 
     def listar(self, tipo: str | None = None) -> list[dict]:
         """Lista todas as bicicletas, filtrando opcionalmente por ?tipo=."""
@@ -64,7 +24,7 @@ class BicicletaController:
             return registros
 
         tipo_normalizado = tipo.strip().lower()
-        if tipo_normalizado not in self.TIPOS_DISPONIVEIS:
+        if tipo_normalizado not in TIPOS_BICICLETA:
             raise DadoInvalidoError(
                 f"Tipo '{tipo}' inválido para filtro. Use comum, cargueira ou eletrica."
             )
@@ -77,35 +37,35 @@ class BicicletaController:
             raise NaoEncontradoError(f"Bicicleta com ID {identificador} não encontrada.")
         return registro
 
+    def obter(self, identificador: int) -> Bicicleta:
+        """Devolve o OBJETO bicicleta (usado pelo ViagemController)."""
+        return criar_bicicleta(self.buscar_por_id(identificador))
+
+    def persistir(self, bicicleta: Bicicleta) -> None:
+        """Grava o estado atual do objeto (usado pelo ViagemController)."""
+        self._repo.atualizar(bicicleta.identificador, bicicleta.to_dict())
+
     def criar(self, identificador: int, tipo: str, bateria: int | None = None) -> dict:
-        """Instancia a bicicleta adequada (factory), valida regras e persiste."""
+        """Cria a bicicleta da classe certa, valida no model e persiste."""
         if self._repo.buscar_por_id(identificador) is not None:
             raise ConflitoError(f"Já existe uma bicicleta com ID {identificador}.")
 
-        dados_entrada = {"identificador": identificador, "tipo": tipo}
+        dados = {"identificador": identificador, "tipo": tipo}
         if bateria is not None:
-            dados_entrada["bateria"] = bateria
+            dados["bateria"] = bateria
 
-        bike = self.reconstituir_objeto(dados_entrada)
-        return self._repo.criar(self._para_dict(bike))
+        bicicleta = criar_bicicleta(dados)  # o model valida (422)
+        return self._repo.criar(bicicleta.to_dict())
 
     def atualizar(self, identificador: int, bateria: int | None = None) -> dict:
-        """Atualiza atributos permitidos (ex.: recarga de bateria) validando via model."""
-        registro = self.buscar_por_id(identificador)
-        bike = self.reconstituir_objeto(registro)
-
-        if bateria is not None:
-            if not isinstance(bike, Eletrica):
-                raise DadoInvalidoError("Apenas bicicletas elétricas possuem nível de bateria.")
-            bike.bateria = bateria  # aciona o setter com validação 0..100 no model
-
-        dados_atualizados = self._para_dict(bike)
-        self._repo.atualizar(identificador, dados_atualizados)
-        return dados_atualizados
+        """Altera campos editáveis: cada tipo de bicicleta sabe o que aceita."""
+        bicicleta = self.obter(identificador)
+        bicicleta.alterar({"bateria": bateria})
+        self.persistir(bicicleta)
+        return bicicleta.to_dict()
 
     def remover(self, identificador: int) -> None:
         """Remove a bicicleta se ela não estiver em uso (regra validada no model)."""
-        registro = self.buscar_por_id(identificador)
-        bike = self.reconstituir_objeto(registro)
-        bike.validar_remocao()  # lança ConflitoError (409) se _em_uso == True
+        bicicleta = self.obter(identificador)
+        bicicleta.validar_remocao()  # lança ConflitoError (409) se estiver em uso
         self._repo.remover(identificador)

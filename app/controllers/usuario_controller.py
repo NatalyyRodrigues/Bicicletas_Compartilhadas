@@ -1,7 +1,6 @@
 """Controller para gerenciamento de usuários."""
 
-from app.data.repositorio import Repositorio
-from app.data.repositorio_json import RepositorioJson
+from app.data import PASTA_DADOS, Repositorio, RepositorioJson
 from app.models import ConflitoError, NaoEncontradoError, Usuario
 
 
@@ -9,7 +8,7 @@ class UsuarioController:
     """Orquestra criação, busca e listagem de usuários."""
 
     def __init__(self, repositorio: Repositorio | None = None):
-        self._repo = repositorio or RepositorioJson("app/data/usuarios.json")
+        self._repo = repositorio or RepositorioJson(PASTA_DADOS / "usuarios.json")
 
     def _para_dict(self, usuario: Usuario) -> dict:
         return {
@@ -17,7 +16,9 @@ class UsuarioController:
             "nome": usuario.nome,
         }
 
-    def reconstituir_objeto(self, dados: dict) -> Usuario:
+    def obter(self, identificador: int) -> Usuario:
+        """Devolve o OBJETO usuário (usado pelo ViagemController)."""
+        dados = self.buscar_por_id(identificador)
         return Usuario(dados["identificador"], dados["nome"])
 
     def listar(self) -> list[dict]:

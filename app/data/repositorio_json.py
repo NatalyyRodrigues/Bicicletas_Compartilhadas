@@ -5,6 +5,8 @@ from pathlib import Path
 
 from app.data.repositorio import Repositorio
 
+PASTA_DADOS = Path(__file__).resolve().parent  # app/data, não importa de onde o uvicorn foi iniciado
+
 
 class RepositorioJson(Repositorio):
     """Persiste uma coleção de registros (dicionários) em um arquivo .json."""
@@ -20,8 +22,8 @@ class RepositorioJson(Repositorio):
             self._salvar_todos([])
 
     def _ler_todos(self) -> list[dict]:
-        with self._caminho.open("r", encoding="utf-8") as arquivo:
-            return json.load(arquivo)
+        texto = self._caminho.read_text(encoding="utf-8").strip()
+        return json.loads(texto) if texto else []
 
     def _salvar_todos(self, registros: list[dict]) -> None:
         with self._caminho.open("w", encoding="utf-8") as arquivo:

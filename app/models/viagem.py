@@ -53,3 +53,20 @@ class Viagem:
         if not self._finalizada:
             raise ConflitoError("A viagem ainda não foi finalizada; não há valor a calcular.")
         return self._bicicleta.tarifa(self._minutos)
+
+    def to_dict(self) -> dict:
+        return {
+            "identificador": self._identificador,
+            "bicicleta_id": self._bicicleta.identificador,
+            "usuario_id": self._usuario.identificador,
+            "minutos": self._minutos,
+            "finalizada": self._finalizada,
+        }
+
+    @classmethod
+    def de_dict(cls, dados: dict, bicicleta: Bicicleta, usuario: Usuario) -> "Viagem":
+        viagem = cls(dados.get("identificador"), bicicleta, usuario)
+        if dados.get("finalizada", False):
+            viagem._minutos = dados.get("minutos")
+            viagem._finalizada = True
+        return viagem
